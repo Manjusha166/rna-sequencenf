@@ -1,0 +1,46 @@
+report_header_info:
+  - Pipeline: "rnaseq-nf"
+  - Contact: "https://github.com/Manjusha166"
+
+title: "rnaseq-nf"
+subtitle: "Bulk RNA-seq quality control and quantification"
+intro_text: >
+  Quality control before and after trimming, trimming statistics, and
+  transcript quantification. Read the raw and trimmed FastQC sections together:
+  the difference between them is what trimming achieved.
+
+# Order sections so the report reads in pipeline order rather than alphabetically.
+module_order:
+  - fastqc:
+      name: "FastQC (raw)"
+      info: "Quality of the reads as they came off the sequencer."
+      path_filters:
+        - "*_1_fastqc.zip"
+        - "*_2_fastqc.zip"
+        - "!*trimmed*"
+  - fastp:
+      name: "fastp (trimming)"
+      info: "Adapter removal and quality trimming."
+  - fastqc:
+      name: "FastQC (trimmed)"
+      info: "The same metrics after trimming."
+      path_filters:
+        - "*trimmed*_fastqc.zip"
+  - salmon:
+      name: "Salmon (quantification)"
+      info: "Transcript quantification. Check the mapping rate first."
+
+# Strip suffixes so a sample appears once, not once per file.
+extra_fn_clean_exts:
+  - "_1"
+  - "_2"
+  - ".trimmed"
+  - ".fastp"
+
+table_columns_visible:
+  FastQC:
+    percent_duplicates: True
+    percent_gc: True
+    median_sequence_length: True
+
+export_plots: true

@@ -1,0 +1,208 @@
+---
+title: "RNA-seq differential expression"
+params:
+  dds: "dds.rds"
+  vsd: "vsd.rds"
+  de: "de_results.tsv"
+  coldata: "coldata.csv"
+  ora: ""
+  gsea: ""
+  versions: ""
+  treatment: "treatment"
+  reference: "reference"
+  padj_cutoff: 0.05
+  lfc_cutoff: 1
+output:
+  html_document:
+    self_contained: true
+    toc: true
+    toc_float: true
+    theme: flatly
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5, dpi = 110)
+suppressPackageStartupMessages({
+  library(DESeq2); library(ggplot2); library(pheatmap); library(ggrepel); library(DT)
+})
+
+de      <- read.delim(params$de, stringsAsFactors = FALSE)
+coldata <- read.csv(params$coldata, stringsAsFactors = FALSE)
+dds     <- readRDS(params$dds)
+vsd     <- readRDS(params$vsd)
+
+sig <- subset(de, !is.na(padj) & padj < params$padj_cutoff)
+sig_strong <- subset(sig, abs(log2FoldChange) >= params$lfc_cutoff)
+
+# A run on few samples or few genes should still render. Every section below
+# checks whether it has enough to plot and says so plainly if not.
+n_samples <- ncol(dds)
+n_genes   <- nrow(de)
+```
+
+## Summary
+
+**`r params$treatment`** versus **`r params$reference`**, `r n_samples` samples,
+`r format(n_genes, big.mark = ",")` genes tested.
+
+```{r summary-table}
+knitr::kable(data.frame(
+  Metric = c("Design", "Samples", "Genes tested",
+             sprintf("Significant (padj < %s)", params$padj_cutoff),
+             sprintf("…and |log2FC| >= %s", params$lfc_cutoff),
+             "Up in treatment", "Down in treatment"),
+  Value = c(paste(deparse(design(dds)), collapse = ""),
+            n_samples, n_genes, nrow(sig), nrow(sig_strong),
+            sum(sig$log2FoldChange > 0), sum(sig$log2FoldChange < 0))
+))
+```
+
+```{r no-sig-note, results='asis'}
+if (nrow(sig) == 0) {
+  cat("\n> **No gene reached significance.** With few replicates or shallow",
+      "coverage this is the expected outcome rather than a failure: the",
+      "dispersion estimate is borrowed almost entirely from other genes, and",
+      "shrinkage pulls poorly supported fold changes toward zero. The plots",
+      "below still describe the data, but no gene-level conclusion should be",
+      "drawn from this run.\n")
+}
+```
+
+## Sample relationships
+
+Replicates of the same condition should sit closer together than samples from
+different conditions. When they do not, the usual causes are a batch effect, a
+mislabelled sample, or too little sequencing depth.
+
+```{r pca}
+mat <- assay(vsd)
+if (n_samples >= 3 && nrow(mat) >= 2) {
+  vars <- matrixStats::rowVars(as.matrix(mat))
+  top  <- head(order(vars, decreasing = TRUE), min(500, nrow(mat)))
+  pca  <- prcomp(t(mat[top, , drop = FALSE]))
+  pct  <- round(100 * pca$sdev^2 / sum(pca$sdev^2), 1)
+  df   <- data.frame(PC1 = pca$x[, 1], PC2 = pca$x[, 2],
+                     sample = colnames(mat),
+                     condition = coldata$condition[match(colnames(mat), coldata$sample)])
+  ggplot(df, aes(PC1, PC2, colour = condition, label = sample)) +
+    geom_point(size = 4) +
+    geom_text_repel(size = 3, show.legend = FALSE) +
+    labs(x = sprintf("PC1 (%s%%)", pct[1]), y = sprintf("PC2 (%s%%)", pct[2]),
+         title = "Principal component analysis") +
+    theme_minimal(base_size = 12)
+} else {
+  cat("Too few samples or genes for a principal component plot.")
+}
+```
+
+```{r sample-distance, fig.height=4.5}
+if (n_samples >= 2 && nrow(mat) >= 2) {
+  d <- as.matrix(dist(t(mat)))
+  ann <- data.frame(condition = coldata$condition[match(colnames(mat), coldata$sample)])
+  rownames(ann) <- colnames(mat)
+  pheatmap(d, annotation_col = ann, annotation_row = ann,
+           main = "Euclidean distance between samples",
+           silent = FALSE)
+} else {
+  cat("Too few samples for a distance heatmap.")
+}
+```
+
+## Differential expression
+
+### MA plot
+
+Each point is a gene: average expression against fold change. Genes with little
+evidence sit near zero because shrinkage pulls them there.
+
+```{r ma}
+de$significant <- !is.na(de$padj) & de$padj < params$padj_cutoff
+ggplot(de, aes(baseMean, log2FoldChange, colour = significant)) +
+  geom_point(alpha = 0.6, size = 1.4) +
+  scale_x_log10() +
+  scale_colour_manual(values = c(`FALSE` = "grey65", `TRUE` = "#c0392b")) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(x = "mean of normalised counts", y = "log2 fold change",
+       title = "MA plot") +
+  theme_minimal(base_size = 12)
+```
+
+### Volcano plot
+
+```{r volcano}
+v <- subset(de, !is.na(padj))
+if (nrow(v) > 0) {
+  v$class <- ifelse(v$padj < params$padj_cutoff & abs(v$log2FoldChange) >= params$lfc_cutoff,
+                    ifelse(v$log2FoldChange > 0, "up", "down"), "ns")
+  lab <- head(v[order(v$padj), ], min(15, sum(v$class != "ns")))
+  ggplot(v, aes(log2FoldChange, -log10(padj), colour = class)) +
+    geom_point(alpha = 0.7, size = 1.5) +
+    scale_colour_manual(values = c(up = "#c0392b", down = "#2471a3", ns = "grey70")) +
+    geom_hline(yintercept = -log10(params$padj_cutoff), linetype = "dashed") +
+    geom_vline(xintercept = c(-1, 1) * params$lfc_cutoff, linetype = "dashed") +
+    { if (nrow(lab) > 0) geom_text_repel(data = lab, aes(label = gene_id),
+                                         size = 3, max.overlaps = 20) } +
+    labs(title = "Volcano plot") +
+    theme_minimal(base_size = 12)
+} else {
+  cat("No gene has an adjusted p-value.")
+}
+```
+
+### Expression of the top-ranked genes
+
+```{r heatmap, fig.height=6}
+ranked <- de[order(de$padj, -abs(de$log2FoldChange)), ]
+take   <- head(ranked$gene_id[ranked$gene_id %in% rownames(mat)], 30)
+if (length(take) >= 2 && n_samples >= 2) {
+  ann <- data.frame(condition = coldata$condition[match(colnames(mat), coldata$sample)])
+  rownames(ann) <- colnames(mat)
+  pheatmap(mat[take, , drop = FALSE], scale = "row", annotation_col = ann,
+           main = "Top-ranked genes (variance-stabilised, row-scaled)",
+           fontsize_row = 7)
+} else {
+  cat("Too few genes to draw a heatmap.")
+}
+```
+
+### Results table
+
+```{r table}
+show <- de
+num <- vapply(show, is.numeric, logical(1))
+show[num] <- lapply(show[num], function(x) signif(x, 4))
+datatable(show, filter = "top", rownames = FALSE,
+          options = list(pageLength = 15, scrollX = TRUE))
+```
+
+## Functional enrichment
+
+```{r enrichment, results='asis'}
+show_enrich <- function(path, title) {
+  cat("\n\n###", title, "\n\n")
+  if (!nzchar(path) || !file.exists(path)) {
+    cat("Not run.\n"); return(invisible())
+  }
+  tab <- read.delim(path, stringsAsFactors = FALSE)
+  if (identical(colnames(tab), "Note") || nrow(tab) == 0) {
+    cat("> ", if (nrow(tab)) tab$Note[1] else "No results.", "\n")
+    return(invisible())
+  }
+  keep <- intersect(c("ONTOLOGY", "ID", "Description", "GeneRatio", "setSize",
+                      "NES", "pvalue", "p.adjust", "Count"), colnames(tab))
+  print(knitr::kable(head(tab[, keep, drop = FALSE], 25)))
+}
+show_enrich(params$ora,  "GO over-representation")
+show_enrich(params$gsea, "Gene set enrichment (GSEA)")
+```
+
+## Reproducibility
+
+```{r versions, results='asis'}
+if (nzchar(params$versions) && file.exists(params$versions)) {
+  cat("```yaml\n", paste(readLines(params$versions), collapse = "\n"), "\n```\n")
+}
+cat("\nReport generated", format(Sys.time(), "%Y-%m-%d %H:%M"), "\n")
+```

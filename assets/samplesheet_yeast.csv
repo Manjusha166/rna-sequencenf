@@ -1,0 +1,13 @@
+sample,condition,replicate,fastq_1,fastq_2
+WT_rep1,WT,1,/home/manjus/data/yeast/reads/WT_rep1.fastq.gz,
+WT_rep2,WT,2,/home/manjus/data/yeast/reads/WT_rep2.fastq.gz,
+WT_rep3,WT,3,/home/manjus/data/yeast/reads/WT_rep3.fastq.gz,
+WT_rep4,WT,4,/home/manjus/data/yeast/reads/WT_rep4.fastq.gz,
+WT_rep5,WT,5,/home/manjus/data/yeast/reads/WT_rep5.fastq.gz,
+WT_rep6,WT,6,/home/manjus/data/yeast/reads/WT_rep6.fastq.gz,
+snf2_rep1,snf2,1,/home/manjus/data/yeast/reads/snf2_rep1.fastq.gz,
+snf2_rep2,snf2,2,/home/manjus/data/yeast/reads/snf2_rep2.fastq.gz,
+snf2_rep3,snf2,3,/home/manjus/data/yeast/reads/snf2_rep3.fastq.gz,
+snf2_rep4,snf2,4,/home/manjus/data/yeast/reads/snf2_rep4.fastq.gz,
+snf2_rep5,snf2,5,/home/manjus/data/yeast/reads/snf2_rep5.fastq.gz,
+snf2_rep6,snf2,6,/home/manjus/data/yeast/reads/snf2_rep6.fastq.gz,

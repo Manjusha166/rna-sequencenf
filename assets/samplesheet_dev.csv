@@ -1,0 +1,4 @@
+sample,condition,replicate,fastq_1,fastq_2
+WT_REP1,WT,1,/home/manjus/data/testreads/SRR6357070_1.fastq.gz,/home/manjus/data/testreads/SRR6357070_2.fastq.gz
+WT_REP2,WT,2,/home/manjus/data/testreads/SRR6357072_1.fastq.gz,/home/manjus/data/testreads/SRR6357072_2.fastq.gz
+RAP1_IAA_30M_REP1,RAP1_IAA,1,/home/manjus/data/testreads/SRR6357076_1.fastq.gz,/home/manjus/data/testreads/SRR6357076_2.fastq.gz
