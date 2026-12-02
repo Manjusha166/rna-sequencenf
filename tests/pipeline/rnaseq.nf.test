@@ -26,7 +26,10 @@ nextflow_pipeline {
                 "enrichment/go_ora.tsv",
                 "enrichment/gsea.tsv",
                 "report/de_report.html",
-                "multiqc/rnaseq-nf_multiqc_report.html",
+                // MultiQC names the report after the `title` in
+                // assets/multiqc_config.yml, so renaming the pipeline renames
+                // this file. The two are coupled; change both or neither.
+                "multiqc/rna-sequencenf_multiqc_report.html",
                 "pipeline_info/software_versions.yml",
                 "pipeline_info/coldata.csv",
                 "reference/tx2gene.tsv",

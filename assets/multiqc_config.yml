@@ -1,8 +1,8 @@
 report_header_info:
-  - Pipeline: "rnaseq-nf"
+  - Pipeline: "rna-sequencenf"
   - Contact: "https://github.com/Manjusha166"
 
-title: "rnaseq-nf"
+title: "rna-sequencenf"
 subtitle: "Bulk RNA-seq quality control and quantification"
 intro_text: >
   Quality control before and after trimming, trimming statistics, and

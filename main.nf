@@ -1,10 +1,12 @@
 #!/usr/bin/env nextflow
 
 /*
- * rnaseq-nf — bulk RNA-seq differential expression pipeline
+ * rna-sequencenf — bulk RNA-seq differential expression pipeline
  *
- * Current steps: read QC and adapter/quality trimming.
- * Quantification and differential expression follow in later sessions.
+ * Raw FASTQ to a differential expression report, in 11 containerised steps:
+ * FastQC, fastp trimming, FastQC again, decoy-aware gentrome construction,
+ * Salmon index and quantification, transcript-to-gene mapping, tximport,
+ * DESeq2, GO enrichment, an HTML report, and MultiQC across the whole run.
  */
 
 nextflow.enable.dsl = 2
@@ -92,7 +94,7 @@ workflow {
 
     log.info """
     ==========================================
-     rnaseq-nf  v${workflow.manifest.version}
+     rna-sequencenf  v${workflow.manifest.version}
     ==========================================
      input  : ${params.input}
      outdir : ${params.outdir}

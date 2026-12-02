@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this pipeline, please cite it as below."
-title: "rnaseq-nf: a reproducible bulk RNA-seq differential expression pipeline"
+title: "rna-sequencenf: a reproducible bulk RNA-seq differential expression pipeline"
 abstract: >-
   A containerised Nextflow DSL2 pipeline taking bulk RNA-seq from raw reads
   through quality control, trimming and decoy-aware Salmon quantification to

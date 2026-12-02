@@ -6,7 +6,7 @@ NXF_OPTS ?= -Xms500M -Xmx1500M
 export NXF_OPTS
 
 help:
-	@echo "rnaseq-nf"
+	@echo "rna-sequencenf"
 	@echo
 	@echo "  make test          run the pipeline on the bundled test data"
 	@echo "  make stub          structural check, no containers, seconds"

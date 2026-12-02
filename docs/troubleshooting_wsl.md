@@ -85,7 +85,7 @@ creates thousands of small files and 9p makes that slow. The repository stays on
 space does not. From `nextflow.config`:
 
 ```groovy
-workDir = System.getenv('NXF_WORK') ?: "${System.getProperty('user.home')}/.nf-work/rnaseq-nf"
+workDir = System.getenv('NXF_WORK') ?: "${System.getProperty('user.home')}/.nf-work/rna-sequencenf"
 ```
 
 Raw sequencing data belongs in `~/data/`, never in the repository.

@@ -11,7 +11,7 @@ FROM mambaorg/micromamba:1.5.8
 
 LABEL org.opencontainers.image.title="rnaseq-de" \
       org.opencontainers.image.description="R environment for RNA-seq differential expression and reporting" \
-      org.opencontainers.image.source="https://github.com/Manjusha166/rnaseq-nf" \
+      org.opencontainers.image.source="https://github.com/Manjusha166/rna-sequencenf" \
       org.opencontainers.image.licenses="MIT"
 
 COPY --chown=$MAMBA_USER:$MAMBA_USER environment.yml /tmp/environment.yml

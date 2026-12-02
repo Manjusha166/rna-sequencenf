@@ -1,4 +1,4 @@
-# rnaseq-nf
+# rna-sequencenf
 
 A reproducible, containerised **Nextflow DSL2** pipeline taking bulk RNA-seq from raw reads through
 quality control, trimming and quantification to differential expression, functional enrichment and
