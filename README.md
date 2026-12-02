@@ -160,5 +160,3 @@ Gierliński et al. 2015 (*Bioinformatics*) and Schurch et al. 2016 (*RNA*).
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
-# rna-sequencenf
-# rna-sequencenf

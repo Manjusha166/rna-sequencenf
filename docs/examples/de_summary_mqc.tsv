@@ -1,0 +1,7 @@
+Metric	Value
+Comparison	snf2 vs WT
+Design	~condition
+Genes tested	5650
+Significant (padj<0.05)	1425
+Up in treatment	635
+Down in treatment	790

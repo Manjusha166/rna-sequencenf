@@ -1,0 +1,20 @@
+"DESEQ2":
+    r-base: 4.3.3
+    deseq2: 1.42.0
+    apeglm: 1.24.0
+"ENRICHMENT":
+    clusterprofiler: 4.10.0
+    org.Sc.sgd.db: 3.18.0
+"FASTP":
+    fastp: 0.23.4
+"FASTQC_RAW":
+    fastqc: 0.12.1
+"FASTQC_TRIMMED":
+    fastqc: 0.12.1
+"PREPARE_REFERENCE:SALMON_INDEX":
+    salmon: 1.10.1
+"SALMON_QUANT":
+    salmon: 1.10.1
+"TXIMPORT":
+    r-base: 4.3.2
+    tximport: 1.30.0

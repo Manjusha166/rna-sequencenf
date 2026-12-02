@@ -1,0 +1,13 @@
+sample,condition,replicate,batch
+WT_rep1,WT,1,none
+WT_rep2,WT,2,none
+WT_rep3,WT,3,none
+WT_rep4,WT,4,none
+WT_rep5,WT,5,none
+WT_rep6,WT,6,none
+snf2_rep1,snf2,1,none
+snf2_rep2,snf2,2,none
+snf2_rep3,snf2,3,none
+snf2_rep4,snf2,4,none
+snf2_rep5,snf2,5,none
+snf2_rep6,snf2,6,none
