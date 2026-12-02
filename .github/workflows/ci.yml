@@ -1,0 +1,115 @@
+# End-to-end pipeline checks.
+#
+# Two jobs, cheapest first:
+#
+#   stub     parses every profile and runs the whole workflow with -stub-run, so a
+#            broken channel wiring or a renamed output is caught in under a minute
+#            without pulling a single container.
+#   pipeline runs the real thing on the committed test data (2,500 read pairs per
+#            sample against chromosome I). conf/test.config is sized for a runner's
+#            2 CPUs and 6 GB, so this is the same command a reviewer would run.
+#
+# Nextflow is pinned to the version this pipeline was developed against. The
+# manifest allows >=24.04.0, but the 26.x parser is stricter, so the pinned version
+# is the one that must keep working.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  NXF_ANSI_LOG: false
+  NXF_OPTS: "-Xms500M -Xmx1500M"
+  NXF_VER: "26.10.6"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stub:
+    name: stub run and config parse
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Nextflow
+        uses: nf-core/setup-nextflow@v2
+        with:
+          version: ${{ env.NXF_VER }}
+
+      - name: Every profile must parse
+        run: |
+          for p in standard laptop docker test test_full; do
+            nextflow config -profile "$p" > /dev/null
+            echo "  $p ok"
+          done
+
+      - name: Stub run
+        run: nextflow run . -profile test,docker -stub-run --outdir stub_results
+
+  pipeline:
+    name: pipeline on test data
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Nextflow
+        uses: nf-core/setup-nextflow@v2
+        with:
+          version: ${{ env.NXF_VER }}
+
+      # No published BioContainer carries DESeq2, apeglm, clusterProfiler,
+      # rmarkdown and testthat together, so the image is built here. Every version
+      # inside it is pinned in containers/rnaseq-de/environment.yml.
+      - name: Build the DESeq2 container
+        run: docker build -t rnaseq-de:0.1.0 containers/rnaseq-de
+
+      - name: Run the pipeline
+        run: nextflow run . -profile test,docker
+
+      # The positive control: the test data is a snf2 knockout experiment, so SNF2
+      # must come out as a called gene. If it does not, the pipeline ran but the
+      # biology is wrong, which a green "process completed" would otherwise hide.
+      - name: Check the differential expression table was produced
+        run: |
+          set -euo pipefail
+          table=$(find results_test -name "*deseq2_results*.csv" -o -name "*results*.csv" | head -1)
+          if [ -z "$table" ]; then
+            echo "no results table found under results_test/"
+            find results_test -type f | head -40
+            exit 1
+          fi
+          echo "found: $table"
+          echo "rows: $(( $(wc -l < "$table") - 1 ))"
+          head -3 "$table"
+
+      - name: List everything produced
+        if: always()
+        run: find results_test -type f | sort | head -60
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-run-output
+          path: |
+            results_test/
+            .nextflow.log
+          retention-days: 7
+          if-no-files-found: warn

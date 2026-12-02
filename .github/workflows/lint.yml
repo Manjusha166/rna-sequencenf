@@ -1,0 +1,93 @@
+# Static checks. Nothing here runs the pipeline, so it finishes in under a minute
+# and is the fastest signal that something is wrong.
+#
+# Rules live in pyproject.toml, not in this file, so `make lint` locally and this
+# job in CI apply exactly the same checks.
+
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  NXF_ANSI_LOG: false
+  NXF_VER: "26.10.6"
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - run: python -m pip install --upgrade pip ruff
+
+      - name: ruff check
+        run: ruff check bin/ tests/python/
+
+      - name: ruff format check
+        run: ruff format --diff bin/ tests/python/
+        continue-on-error: true
+
+  nextflow:
+    name: nextflow config
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Nextflow
+        uses: nf-core/setup-nextflow@v2
+        with:
+          version: ${{ env.NXF_VER }}
+
+      - name: Config must resolve under every profile
+        run: |
+          for p in standard laptop docker test test_full; do
+            nextflow config -profile "$p" > /dev/null
+            echo "  $p ok"
+          done
+
+      - name: Workflow must compile
+        run: nextflow run . --help || nextflow inspect . -profile test,docker > /dev/null
+
+  editorconfig:
+    name: line endings
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # The repo is developed on Windows against containers that run Linux. A CRLF
+      # that reaches a shebang produces "/usr/bin/env: 'Rscript\r': No such file or
+      # directory" inside the container, which is an obscure way to learn about
+      # line endings. .gitattributes prevents it; this proves it stayed prevented.
+      - name: No CRLF in scripts
+        run: |
+          set -euo pipefail
+          bad=$(find bin modules subworkflows workflows tests -type f \
+                  \( -name "*.nf" -o -name "*.sh" -o -name "*.R" -o -name "*.py" \) \
+                  -exec grep -lU $'\r' {} + 2>/dev/null || true)
+          if [ -n "$bad" ]; then
+            echo "files with CRLF line endings:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "  all scripts are LF"

@@ -1,0 +1,116 @@
+# Unit and module tests.
+#
+# Three independent jobs so a failure names the layer that broke:
+#
+#   pytest    the GTF parser in bin/make_tx2gene.py. Standard library only, so no
+#             container and no dependencies beyond pytest itself.
+#   testthat  the design-formula and contrast logic in bin/lib/de_helpers.R. These
+#             are deliberately free of Bioconductor imports, so plain R is enough
+#             and the job stays fast.
+#   nf-test   module tests, pipeline tests, and negative tests that feed malformed
+#             samplesheets in and require the pipeline to fail cleanly.
+
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  NXF_ANSI_LOG: false
+  NXF_OPTS: "-Xms500M -Xmx1500M"
+  NXF_VER: "26.10.6"
+  NFT_VER: "0.9.5"
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: pytest (GTF parser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - run: python -m pip install --upgrade pip pytest
+
+      - run: python -m pytest tests/python/ -v
+
+  testthat:
+    name: testthat (design logic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "release"
+          use-public-rspm: true
+
+      # Public RSPM serves Linux binaries, so this is a download rather than a
+      # source build. de_helpers.R imports nothing, so testthat is the only
+      # dependency the tests have.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: testthat
+
+      - name: Run testthat
+        run: |
+          Rscript -e 'library(testthat); test_dir("tests/R/testthat", reporter = "summary", stop_on_failure = TRUE)'
+        env:
+          BIN_DIR: ${{ github.workspace }}/bin
+
+  nf-test:
+    name: nf-test (modules and pipeline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Nextflow
+        uses: nf-core/setup-nextflow@v2
+        with:
+          version: ${{ env.NXF_VER }}
+
+      # Pinned: nf-test 0.9.2 cannot parse Nextflow 26.x test syntax, which cost an
+      # afternoon to work out. Do not float this version.
+      - name: Install nf-test
+        run: |
+          set -euo pipefail
+          curl -fsSL -o nf-test.tar.gz \
+            "https://github.com/askimed/nf-test/releases/download/v${NFT_VER}/nf-test-${NFT_VER}.tar.gz"
+          mkdir -p nf-test-dist
+          tar -xzf nf-test.tar.gz -C nf-test-dist
+          sudo install -m 0755 nf-test-dist/nf-test /usr/local/bin/nf-test
+          sudo cp nf-test-dist/nf-test.jar /usr/local/bin/nf-test.jar
+          nf-test version
+
+      - name: Build the DESeq2 container
+        run: docker build -t rnaseq-de:0.1.0 containers/rnaseq-de
+
+      - name: Run nf-test
+        run: nf-test test tests/ --verbose
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: nf-test-logs
+          path: |
+            .nf-test.log
+            .nextflow.log
+          retention-days: 7
+          if-no-files-found: ignore
