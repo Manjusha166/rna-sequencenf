@@ -1,0 +1,30 @@
+name: rnaseq-de
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.3
+
+  # Differential expression
+  - bioconductor-deseq2=1.42.0
+  - bioconductor-apeglm          # shrinkage estimator used by lfcShrink
+  - bioconductor-tximport        # so one image covers import and DE
+
+  # Functional enrichment (Session 9)
+  - bioconductor-clusterprofiler
+  - bioconductor-org.sc.sgd.db   # yeast annotation; other species need their own
+
+  # Plots and reporting
+  - r-ggplot2
+  - r-pheatmap
+  - r-ggrepel
+  - r-rmarkdown
+  - r-dt
+  - pandoc                       # rmarkdown cannot render without it
+
+  # Testing
+  - r-testthat
+
+  # Nextflow runs `ps` in every task to record CPU and memory. An image without
+  # procps fails with an unhelpful error, as python:3.11-slim did in Session 7.
+  - procps-ng
