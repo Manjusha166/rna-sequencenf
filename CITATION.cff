@@ -1,0 +1,59 @@
+cff-version: 1.2.0
+message: "If you use this pipeline, please cite it as below."
+title: "rnaseq-nf: a reproducible bulk RNA-seq differential expression pipeline"
+abstract: >-
+  A containerised Nextflow DSL2 pipeline taking bulk RNA-seq from raw reads
+  through quality control, trimming and decoy-aware Salmon quantification to
+  DESeq2 differential expression, GO enrichment and a self-contained HTML
+  report. Organism-agnostic, resource-capped for a laptop, and validated on a
+  published 48-replicate yeast dataset.
+type: software
+authors:
+  - family-names: Govindh
+    given-names: "P. Manjusha"
+    email: manjushagovindh@gmail.com
+license: MIT
+version: 1.0.0
+date-released: "2026-11-29"
+keywords:
+  - RNA-seq
+  - differential expression
+  - Nextflow
+  - reproducibility
+  - bioinformatics
+references:
+  - type: article
+    title: >-
+      Statistical models for RNA-seq data derived from a two-condition
+      48-replicate experiment
+    authors:
+      - family-names: Gierliński
+        given-names: Marek
+      - family-names: Cole
+        given-names: Christian
+      - family-names: Schofield
+        given-names: Pietá
+    journal: Bioinformatics
+    volume: 31
+    issue: 22
+    start: 3625
+    end: 3630
+    year: 2015
+    notes: Source of the validation dataset (ENA PRJEB5348)
+  - type: article
+    title: >-
+      How many biological replicates are needed in an RNA-seq experiment and
+      which differential expression tool should you use?
+    authors:
+      - family-names: Schurch
+        given-names: "Nicholas J."
+      - family-names: Schofield
+        given-names: Pietá
+      - family-names: Gierliński
+        given-names: Marek
+    journal: RNA
+    volume: 22
+    issue: 6
+    start: 839
+    end: 851
+    year: 2016

@@ -1,0 +1,41 @@
+# Nextflow
+work/
+.nextflow/
+.nextflow.log*
+.nextflow.pid
+reports/
+
+# Output directories. The glob matters: profiles write to results, results_test
+# and results_yeast, and naming only the first let 25 MB of run output into a
+# commit once already.
+results*/
+stub_results/
+
+# Input data is never committed; see docs/dataset.md for how to fetch it
+data/
+
+# nf-test
+.nf-test/
+.nf-test.log
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+results_test/
+# docs/examples holds a handful of small result tables from the yeast run, as
+# evidence a reader can inspect without running the pipeline. Large outputs
+# (FastQC HTML, .rds objects, MultiQC) stay out: they belong to results*/.

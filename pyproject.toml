@@ -1,0 +1,20 @@
+# Linting configuration for the Python helper scripts.
+# There is no Python package here; this file exists so ruff and pytest behave
+# the same locally and in CI.
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"   # the version in the pipeline's Python container
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL", "RUF", "FURB", "FLY"]
+ignore = [
+    "PLR2004",  # magic values are fine in test assertions
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/python/*" = ["E402"]  # sys.path is adjusted before importing the script
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+addopts = "-v"
