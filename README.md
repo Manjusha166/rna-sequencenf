@@ -1,5 +1,12 @@
 # rna-sequencenf
 
+[![ci](https://github.com/Manjusha166/rna-sequencenf/actions/workflows/ci.yml/badge.svg)](https://github.com/Manjusha166/rna-sequencenf/actions/workflows/ci.yml)
+[![tests](https://github.com/Manjusha166/rna-sequencenf/actions/workflows/tests.yml/badge.svg)](https://github.com/Manjusha166/rna-sequencenf/actions/workflows/tests.yml)
+[![lint](https://github.com/Manjusha166/rna-sequencenf/actions/workflows/lint.yml/badge.svg)](https://github.com/Manjusha166/rna-sequencenf/actions/workflows/lint.yml)
+[![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A524.04.0-23aa62)](https://www.nextflow.io/)
+[![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed)](https://www.docker.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A reproducible, containerised **Nextflow DSL2** pipeline taking bulk RNA-seq from raw reads through
 quality control, trimming and quantification to differential expression, functional enrichment and
 an HTML report.
