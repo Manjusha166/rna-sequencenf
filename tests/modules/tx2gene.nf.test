@@ -1,0 +1,44 @@
+nextflow_process {
+
+    name "TX2GENE"
+    script "modules/local/tx2gene/main.nf"
+    process "TX2GENE"
+
+    test("builds a transcript-to-gene map from the bundled annotation") {
+
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/assets/test_data/reference/chrI.gtf.gz")
+                """
+            }
+        }
+
+        then {
+            assert process.success
+
+            with(path(process.out.tx2gene[0])) {
+                def lines = readLines()
+
+                // Header plus one row per transcript on chromosome I.
+                assert lines[0] == "transcript_id\tgene_id\tgene_name"
+                assert lines.size() == 127
+
+                // Every row has three non-empty fields. An empty gene_name would
+                // silently drop rows from a downstream join.
+                lines.tail().each { row ->
+                    def f = row.split("\t", -1)
+                    assert f.size() == 3
+                    assert f.every { it.trim() }
+                }
+
+                // A gene checked by hand against Ensembl.
+                assert lines.contains("YAL038W_mRNA\tYAL038W\tCDC19")
+
+                // Sorted, which is what keeps the downstream task cacheable.
+                def ids = lines.tail().collect { it.split("\t")[0] }
+                assert ids == ids.sort(false)
+            }
+        }
+    }
+}

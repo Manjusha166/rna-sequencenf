@@ -1,0 +1,64 @@
+nextflow_pipeline {
+
+    name "Samplesheet validation"
+    script "main.nf"
+
+    /*
+     * Negative tests. These matter more than the happy path: a pipeline that
+     * accepts a malformed samplesheet does not crash, it produces a result that
+     * is quietly wrong. Each case asserts the run fails and that the message
+     * names the problem.
+     */
+
+    test("rejects a duplicated sample name") {
+        when {
+            params {
+                input  = "$projectDir/tests/data/samplesheet_duplicate.csv"
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.failed
+            assert workflow.stdout.any { it.contains('Duplicate sample names') } ||
+                   workflow.errorReport.contains('Duplicate sample names')
+        }
+    }
+
+    test("rejects a row with no condition") {
+        when {
+            params {
+                input  = "$projectDir/tests/data/samplesheet_no_condition.csv"
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.failed
+            assert workflow.stdout.any { it.contains("missing 'condition'") } ||
+                   workflow.errorReport.contains("missing 'condition'")
+        }
+    }
+
+    test("rejects a read file that does not exist") {
+        when {
+            params {
+                input  = "$projectDir/tests/data/samplesheet_missing_file.csv"
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.failed
+        }
+    }
+
+    test("rejects a samplesheet that does not exist") {
+        when {
+            params {
+                input  = "$projectDir/tests/data/not_a_real_file.csv"
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.failed
+        }
+    }
+}

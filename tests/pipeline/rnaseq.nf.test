@@ -1,0 +1,108 @@
+nextflow_pipeline {
+
+    name "Full pipeline on the bundled test data"
+    script "main.nf"
+    profile "test,docker"
+
+    test("runs from reads to report and produces sane numbers") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assert workflow.success
+
+            // --- every expected artefact exists and is not empty -------------
+            def expected = [
+                "counts/gene_counts.tsv",
+                "counts/gene_tpm.tsv",
+                "counts/gene_summary_mqc.tsv",
+                "deseq2/de_results.tsv",
+                "deseq2/normalised_counts.tsv",
+                "deseq2/de_summary_mqc.tsv",
+                "enrichment/go_ora.tsv",
+                "enrichment/gsea.tsv",
+                "report/de_report.html",
+                "multiqc/rnaseq-nf_multiqc_report.html",
+                "pipeline_info/software_versions.yml",
+                "pipeline_info/coldata.csv",
+                "reference/tx2gene.tsv",
+            ]
+            expected.each { rel ->
+                def f = file("$outputDir/$rel")
+                assert f.exists()       : "missing: $rel"
+                assert f.size() > 0     : "empty: $rel"
+            }
+
+            // --- the count matrix has the right shape ------------------------
+            with(path("$outputDir/counts/gene_counts.tsv")) {
+                def lines  = readLines()
+                def header = lines[0].split("\t")
+
+                // gene_id plus one column per sample, in samplesheet order.
+                assert header[0] == "gene_id"
+                assert header.size() == 4
+                assert header.toList().containsAll(
+                    ["WT_REP1", "WT_REP2", "RAP1_IAA_30M_REP1"])
+
+                // chromosome I carries 118 transcripts in the test reference.
+                assert lines.size() - 1 == 118
+
+                // Counts must be non-negative numbers, and not all zero.
+                def total = 0d
+                lines.tail().each { row ->
+                    row.split("\t").tail().each { v ->
+                        def d = v as Double
+                        assert d >= 0
+                        total += d
+                    }
+                }
+                assert total > 1000 : "count matrix is essentially empty"
+            }
+
+            // --- counts and metadata agree ----------------------------------
+            def samples = path("$outputDir/counts/gene_counts.tsv")
+                            .readLines()[0].split("\t").tail().toList()
+            def coldata = path("$outputDir/pipeline_info/coldata.csv").readLines()
+            def coldata_samples = coldata.tail().collect { it.split(",")[0] }
+            assert coldata_samples.sort() == samples.sort() :
+                "coldata and count matrix describe different samples"
+
+            // --- DESeq2 output is well formed --------------------------------
+            with(path("$outputDir/deseq2/de_results.tsv")) {
+                def lines = readLines()
+                assert lines[0] == "gene_id\tbaseMean\tlog2FoldChange\tlfcSE\tpvalue\tpadj"
+                assert lines.size() > 1
+
+                // p-values, where present, must lie in [0, 1]. This catches a
+                // whole class of silent numerical breakage.
+                lines.tail().each { row ->
+                    def f = row.split("\t")
+                    if (f[4] != "NA") { def p = f[4] as Double; assert p >= 0 && p <= 1 }
+                    if (f[5] != "NA") { def q = f[5] as Double; assert q >= 0 && q <= 1 }
+                }
+            }
+
+            // --- the report is a real, self-contained document ---------------
+            with(path("$outputDir/report/de_report.html")) {
+                def html = text
+                assert html.contains("RAP1_IAA")
+                assert html.contains("Genes tested")
+                // Plots are embedded rather than linked, so the file stands alone.
+                assert html.count("data:image/png;base64") >= 4
+                assert html.length() > 100_000
+            }
+
+            // --- every tool recorded its version -----------------------------
+            with(path("$outputDir/pipeline_info/software_versions.yml")) {
+                def v = text
+                ["FASTQC_RAW", "FASTP", "SALMON_QUANT", "TXIMPORT", "DESEQ2"].each {
+                    assert v.contains(it) : "no version recorded for $it"
+                }
+            }
+        }
+    }
+}

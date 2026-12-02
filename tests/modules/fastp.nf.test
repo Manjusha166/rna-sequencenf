@@ -1,0 +1,73 @@
+nextflow_process {
+
+    name "FASTP"
+    script "modules/local/fastp/main.nf"
+    process "FASTP"
+
+    test("trims paired-end reads and reports improved quality") {
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'WT_REP1', condition: 'WT', replicate: '1',
+                      batch: 'none', single_end: false ],
+                    [ file("\${projectDir}/assets/test_data/reads/WT_REP1_1.fastq.gz"),
+                      file("\${projectDir}/assets/test_data/reads/WT_REP1_2.fastq.gz") ]
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+
+            // Paired input must give two trimmed files, named after the sample
+            // rather than after the input filenames.
+            def reads = process.out.reads[0][1]
+            assert reads.size() == 2
+            assert reads.every { it.toString().contains('WT_REP1') }
+            assert reads.any { it.toString().endsWith('_1.trimmed.fastq.gz') }
+            assert reads.any { it.toString().endsWith('_2.trimmed.fastq.gz') }
+
+            // fastp's own summary: trimming should remove some reads and leave
+            // quality no worse than it found it.
+            def json = path(process.out.json[0][1]).json
+            def before = json.summary.before_filtering
+            def after  = json.summary.after_filtering
+
+            assert after.total_reads > 0
+            assert after.total_reads <= before.total_reads
+            assert after.q30_rate >= before.q30_rate
+
+            assert path(process.out.versions[0]).readLines().any { it.contains('fastp') }
+        }
+    }
+
+    test("handles single-end input") {
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id: 'SE_SAMPLE', condition: 'WT', replicate: '1',
+                      batch: 'none', single_end: true ],
+                    [ file("\${projectDir}/assets/test_data/reads/WT_REP1_1.fastq.gz") ]
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+
+            // One input file must give one output file. Nextflow emits a single
+            // path rather than a list of one here, so normalise before counting:
+            // calling .size() on the bare path measures the string instead.
+            def out   = process.out.reads[0][1]
+            def files = (out instanceof List) ? out : [out]
+            assert files.size() == 1
+            assert files[0].toString().endsWith('SE_SAMPLE.trimmed.fastq.gz')
+        }
+    }
+}
