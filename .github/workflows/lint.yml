@@ -70,8 +70,16 @@ jobs:
             echo "  $p ok"
           done
 
-      - name: Workflow must compile
-        run: nextflow run . --help || nextflow inspect . -profile test,docker > /dev/null
+      # `nextflow lint` parses every script and config file without executing
+      # anything, and exits non-zero only on errors (deprecation warnings do not
+      # fail it). This replaces an earlier step that ran
+      # `nextflow run . --help || nextflow inspect . -profile test,docker`, which
+      # was wrong twice over: the pipeline has no --help handler, so that command
+      # set params.help and launched the whole pipeline with no container engine,
+      # and the inspect fallback needed the locally built rnaseq-de image that
+      # this job never builds.
+      - name: Scripts and config must parse
+        run: nextflow lint .
 
   editorconfig:
     name: line endings

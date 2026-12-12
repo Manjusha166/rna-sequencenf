@@ -21,6 +21,9 @@ stub_results/
 # nf-test
 .nf-test/
 .nf-test.log
+# nf-test writes a transient harness script named after the test's hash into the
+# project root while it runs. Untracked, it gets picked up by `git add -A`.
+.nf-test-*.nf
 
 # Python
 __pycache__/
