@@ -38,6 +38,18 @@ nextflow_pipeline {
         }
     }
 
+    /*
+     * These last two both fail with Nextflow's "No such file or directory", so
+     * asserting only `workflow.failed` cannot tell them apart -- nor tell either
+     * apart from the samplesheet itself being absent. That is not hypothetical:
+     * tests/data/ was matched by an unanchored `data/` in .gitignore, so in a
+     * fresh clone these samplesheets did not exist, and this test passed anyway
+     * because a missing samplesheet also fails the run.
+     *
+     * Each therefore asserts on the name in the message, which is the one thing
+     * that distinguishes the case under test from that accident.
+     */
+
     test("rejects a read file that does not exist") {
         when {
             params {
@@ -47,6 +59,12 @@ nextflow_pipeline {
         }
         then {
             assert workflow.failed
+            // The missing FASTQ must be named, not the samplesheet: if the
+            // samplesheet were the thing missing, this assertion fails.
+            def report = workflow.errorReport ?: ''
+            def out    = workflow.stdout.join('\n')
+            assert (report + out).contains('DOES_NOT_EXIST_1.fastq.gz')
+            assert (report + out) =~ /(?i)no such file/
         }
     }
 
@@ -59,6 +77,10 @@ nextflow_pipeline {
         }
         then {
             assert workflow.failed
+            def report = workflow.errorReport ?: ''
+            def out    = workflow.stdout.join('\n')
+            assert (report + out).contains('not_a_real_file.csv')
+            assert (report + out) =~ /(?i)no such file/
         }
     }
 }

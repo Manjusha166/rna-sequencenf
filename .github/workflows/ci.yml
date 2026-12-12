@@ -55,8 +55,15 @@ jobs:
             echo "  $p ok"
           done
 
+      # Deliberately without the docker profile. -stub-run still executes each
+      # task's stub block, and with containers enabled it executes it *inside the
+      # container* -- which means this job would need the locally built
+      # rnaseq-de:0.1.0 image that only the `pipeline` job builds, and would fail
+      # at DESEQ2. The stub blocks are plain shell (touch/echo), so running them
+      # on the host tests exactly what this job is for -- channel wiring and
+      # declared outputs -- in seconds rather than after a 20-minute image build.
       - name: Stub run
-        run: nextflow run . -profile test,docker -stub-run --outdir stub_results
+        run: nextflow run . -profile test -stub-run --outdir stub_results
 
   pipeline:
     name: pipeline on test data

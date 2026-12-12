@@ -11,8 +11,12 @@ reports/
 results*/
 stub_results/
 
-# Input data is never committed; see docs/dataset.md for how to fetch it
-data/
+# Input data is never committed; see docs/dataset.md for how to fetch it.
+# Anchored with a leading slash so it matches only ./data at the repository root.
+# Unanchored, `data/` matched at any depth and silently swallowed tests/data/,
+# so the three negative-test samplesheets were never committed and the
+# samplesheet validation tests passed for the wrong reason in a fresh clone.
+/data/
 
 # nf-test
 .nf-test/

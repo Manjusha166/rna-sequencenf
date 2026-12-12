@@ -22,8 +22,11 @@ help:
 test:
 	nextflow run . -profile test,docker
 
+# No docker profile: -stub-run executes each stub block, and with containers
+# enabled it does so inside the container, which would require the locally built
+# rnaseq-de image. The stubs are plain shell, so the host runs them in seconds.
 stub:
-	nextflow run . -profile test,docker -stub-run
+	nextflow run . -profile test -stub-run
 
 run:
 	nextflow run . -profile docker,laptop -resume
@@ -39,6 +42,7 @@ nf-test:
 
 lint:
 	ruff check bin/ tests/python/
+	ruff format --check bin/ tests/python/
 	nextflow config -profile test,docker > /dev/null && echo "config ok"
 
 image:
