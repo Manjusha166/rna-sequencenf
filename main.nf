@@ -43,18 +43,34 @@ include { PREPARE_REFERENCE        } from './subworkflows/local/prepare_referenc
  * the samplesheet's own directory rather than the launch directory, so a
  * samplesheet shipped beside its data keeps working wherever it is run from.
  * That is what makes the bundled test data portable.
+ *
+ * Raising the error here rather than relying on `checkIfExists: true` is
+ * deliberate. That option reports only "No such file or directory: <path>", on
+ * stderr, with no indication of which sample or which column the path came
+ * from. On a 96-sample samplesheet that is a poor diagnostic, and it is also
+ * untestable: the negative tests can assert on `workflow.errorMessage`, which
+ * reaches stdout, but not on stderr.
  */
-def resolveRead(String p, base) {
-    ( p.startsWith('/') || p ==~ /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/.*/ )
-        ? file(p, checkIfExists: true)
-        : file(base.resolve(p), checkIfExists: true)
+def resolveRead(String p, base, String sample, String column) {
+
+    // Remote paths are left to Nextflow: existence is a network round trip, and
+    // its own error is the right one for an unreachable URL.
+    if ( p ==~ /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/.*/ )
+        return file(p, checkIfExists: true)
+
+    def f = p.startsWith('/') ? file(p) : file(base.resolve(p))
+    if ( !f.exists() )
+        error "Sample '${sample}': ${column} does not exist: ${f}"
+    return f
 }
 
 
 def parseSamplesheet(csv) {
 
-    def sheet = file(csv, checkIfExists: true)
-    def base  = sheet.parent
+    def sheet = file(csv)
+    if ( !sheet.exists() )
+        error "Samplesheet does not exist: ${sheet}"
+    def base = sheet.parent
 
     Channel
         .of(sheet)
@@ -77,8 +93,9 @@ def parseSamplesheet(csv) {
             ]
 
             def reads = meta.single_end
-                ? [ resolveRead(row.fastq_1, base) ]
-                : [ resolveRead(row.fastq_1, base), resolveRead(row.fastq_2, base) ]
+                ? [ resolveRead(row.fastq_1, base, row.sample, 'fastq_1') ]
+                : [ resolveRead(row.fastq_1, base, row.sample, 'fastq_1'),
+                    resolveRead(row.fastq_2, base, row.sample, 'fastq_2') ]
 
             [ meta, reads ]
         }
