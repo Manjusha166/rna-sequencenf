@@ -401,6 +401,109 @@ rather than root.
 
 ---
 
+## First CI run — four faults that only a clean machine could show
+
+The pipeline ran correctly on the development laptop for weeks. The first time GitHub Actions ran
+it, 3 of 8 checks failed. Every fault was invisible locally, and three of the four came from the
+same underlying cause: **this repository lives on `/mnt/d`, a 9p mount, which does not tell the
+truth about file metadata.** Worth recording in full, because "works on my machine" had a specific
+and findable mechanism here.
+
+### 1. `bin/` scripts were committed non-executable
+
+```
+.command.sh: line 2: bin/make_tx2gene.py: Permission denied
+Command exit status: 126
+```
+
+The modules invoke the helper scripts by bare name — `make_tx2gene.py ${gtf} --output tx2gene.tsv`
+— relying on Nextflow prepending `bin/` to `PATH`. That requires the file to be executable. All six
+were committed as mode `100644`.
+
+Why it was never noticed: `ls -l` on `/mnt/d` reports `-rwxrwxrwx` for every file regardless of its
+real mode, and `core.fileMode=false` was set locally (correctly — without it, git would report
+spurious mode changes on every file). So the working tree looked executable, git had no reason to
+record a change, and nothing failed until a fresh clone on a real Linux filesystem produced 644.
+
+Fixed by setting the bit in the index directly, which works regardless of `core.fileMode`:
+
+```bash
+git update-index --add --chmod=+x bin/make_tx2gene.py bin/deseq2.R bin/enrichment.R \
+                                  bin/render_report.R bin/tximport.R
+```
+
+`bin/lib/de_helpers.R` deliberately stays `100644`: it is `source()`d by the R scripts, never
+executed, so an executable bit on it would be noise.
+
+### 2. `.gitignore` silently swallowed the negative-test fixtures
+
+```
+# Input data is never committed
+data/
+```
+
+A pattern with no leading slash matches at **every** depth, not just the repository root. So
+`data/` also matched `tests/data/`, and the three malformed samplesheets the samplesheet-validation
+tests depend on were never committed. Anchoring it to `/data/` fixed it.
+
+### 3. Two negative tests passed for the wrong reason
+
+This is the part worth remembering. Fault 2 should have been caught immediately by the tests that
+read those fixtures — but two of the four asserted only:
+
+```groovy
+then {
+    assert workflow.failed
+}
+```
+
+A missing samplesheet also makes the run fail. So in CI, where the fixtures did not exist, these
+tests passed while testing nothing at all. A test that cannot distinguish the condition under test
+from its own setup being broken is not a test.
+
+Both now assert on the name in the error message — the missing FASTQ for one, the missing
+samplesheet for the other — which is the one thing that separates the real case from the accident.
+
+### 4. The stub job needed a container it never built
+
+`-stub-run` replaces each task's script with its `stub:` block, but it still runs that block
+*inside the container* when a container engine is enabled. The stub job used `-profile test,docker`,
+so it required the locally built `rnaseq-de:0.1.0` image that only the `pipeline` job builds, and
+died at `DESEQ2`.
+
+Dropping `docker` from that one command fixed it and made the job do its real job properly: the stub
+blocks are plain shell, so they run on the host in seconds and check exactly what the job exists to
+check — channel wiring and declared outputs — with no image build and no registry pulls.
+
+### Two more found while verifying, not from the logs
+
+- **A lint step that could not fail.** `ruff format` ran under `continue-on-error: true`, reporting a
+  real formatting difference on every run behind a green tick. The files are now formatted, the step
+  is a hard gate, and `ruff` is pinned — unpinned, the formatter changes under the repository and
+  turns CI red on a commit that touched no Python.
+
+- **A "compile check" that would have run the whole pipeline.** `lint.yml` contained
+  `nextflow run . --help || nextflow inspect . -profile test,docker`. There is no `--help` handler in
+  this pipeline, so that first command simply sets `params.help` and launches the pipeline with no
+  container engine; the fallback then needed the un-built image. Replaced with `nextflow lint .`,
+  which parses every script and config without executing anything and fails only on errors.
+
+### The lesson, concretely
+
+Three of these six faults were hidden by the development filesystem, and two more by checks that
+were incapable of failing. Neither category can be found by running the pipeline again on the
+machine where it already works. The verification that matters is a clone into the Linux filesystem:
+
+```bash
+git clone -b <branch> /mnt/d/Mine-persona/rnaseq-nf ~/clone-check/rna-sequencenf
+cd ~/clone-check/rna-sequencenf && make stub && make test && make nf-test
+```
+
+Cloning to anywhere under `/mnt/` defeats the purpose — the mount hands out 0777 again and the
+permission fault reappears as a pass.
+
+---
+
 ## Measurements worth keeping
 
 From `results/pipeline_info/trace.txt`, FastQC on 50,000 paired reads:

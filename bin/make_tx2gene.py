@@ -88,9 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("gtf", type=Path, help="GTF annotation, optionally gzipped")
     ap.add_argument("-o", "--output", type=Path, default=Path("tx2gene.tsv"))
-    ap.add_argument(
-        "--no-header", action="store_true", help="omit the column header row"
-    )
+    ap.add_argument("--no-header", action="store_true", help="omit the column header row")
     args = ap.parse_args(argv)
 
     if not args.gtf.exists():

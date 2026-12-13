@@ -11,12 +11,19 @@ reports/
 results*/
 stub_results/
 
-# Input data is never committed; see docs/dataset.md for how to fetch it
-data/
+# Input data is never committed; see docs/dataset.md for how to fetch it.
+# Anchored with a leading slash so it matches only ./data at the repository root.
+# Unanchored, `data/` matched at any depth and silently swallowed tests/data/,
+# so the three negative-test samplesheets were never committed and the
+# samplesheet validation tests passed for the wrong reason in a fresh clone.
+/data/
 
 # nf-test
 .nf-test/
 .nf-test.log
+# nf-test writes a transient harness script named after the test's hash into the
+# project root while it runs. Untracked, it gets picked up by `git add -A`.
+.nf-test-*.nf
 
 # Python
 __pycache__/

@@ -40,6 +40,7 @@ def write(tmp_path: Path, text: str, name="test.gtf", gzipped=False) -> Path:
 
 # --- parse_attributes -------------------------------------------------------
 
+
 def test_parses_quoted_pairs():
     got = mod.parse_attributes('gene_id "YAL038W"; transcript_id "YAL038W_mRNA";')
     assert got == {"gene_id": "YAL038W", "transcript_id": "YAL038W_mRNA"}
@@ -63,6 +64,7 @@ def test_empty_attribute_column():
 
 
 # --- build_tx2gene ----------------------------------------------------------
+
 
 def test_basic_extraction(tmp_path):
     p = write(tmp_path, gtf_line() + "\n")
@@ -94,8 +96,7 @@ def test_blank_lines_are_skipped(tmp_path):
 def test_transcript_appearing_on_many_exons_is_emitted_once(tmp_path):
     """A transcript has one row per exon; the map must not gain duplicates."""
     text = "".join(
-        gtf_line(feature="exon", attrs='gene_id "G1"; transcript_id "T1";') + "\n"
-        for _ in range(5)
+        gtf_line(feature="exon", attrs='gene_id "G1"; transcript_id "T1";') + "\n" for _ in range(5)
     )
     assert mod.build_tx2gene(write(tmp_path, text)) == [("T1", "G1", "G1")]
 
@@ -116,8 +117,7 @@ def test_truncated_line_is_skipped_with_a_warning(tmp_path, capsys):
 def test_output_is_sorted_and_deterministic(tmp_path):
     """Stable ordering is what makes the downstream task cacheable."""
     text = "".join(
-        gtf_line(attrs=f'gene_id "G{i}"; transcript_id "T{i}";') + "\n"
-        for i in (3, 1, 2)
+        gtf_line(attrs=f'gene_id "G{i}"; transcript_id "T{i}";') + "\n" for i in (3, 1, 2)
     )
     rows = mod.build_tx2gene(write(tmp_path, text))
     assert [r[0] for r in rows] == ["T1", "T2", "T3"]
@@ -132,6 +132,7 @@ def test_gzipped_input_is_detected_by_content(tmp_path):
 
 
 # --- command line -----------------------------------------------------------
+
 
 def test_cli_writes_expected_file(tmp_path):
     attrs = 'gene_id "G1"; transcript_id "T1"; gene_name "N1";'
@@ -168,10 +169,10 @@ REAL_GTF = Path(__file__).resolve().parents[2] / "assets/test_data/reference/chr
 def test_real_chrI_annotation(tmp_path):
     rows = mod.build_tx2gene(REAL_GTF)
     assert len(rows) > 100
-    assert all(len(r) == 3 and all(r) for r in rows)          # no empty fields
-    assert len({r[0] for r in rows}) == len(rows)             # transcript IDs unique
-    assert any(r[2] != r[1] for r in rows)                    # some real gene symbols
-    assert ("YAL038W_mRNA", "YAL038W", "CDC19") in rows       # known gene, checked by hand
+    assert all(len(r) == 3 and all(r) for r in rows)  # no empty fields
+    assert len({r[0] for r in rows}) == len(rows)  # transcript IDs unique
+    assert any(r[2] != r[1] for r in rows)  # some real gene symbols
+    assert ("YAL038W_mRNA", "YAL038W", "CDC19") in rows  # known gene, checked by hand
 
 
 @pytest.mark.skipif(not REAL_GTF.exists(), reason="test data not present")
@@ -180,7 +181,9 @@ def test_script_runs_as_a_subprocess(tmp_path):
     out = tmp_path / "tx2gene.tsv"
     r = subprocess.run(
         [sys.executable, str(BIN / "make_tx2gene.py"), str(REAL_GTF), "-o", str(out)],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert r.returncode == 0, r.stderr
     assert "transcripts across" in r.stdout

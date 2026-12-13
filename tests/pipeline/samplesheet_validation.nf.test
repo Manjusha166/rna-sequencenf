@@ -38,6 +38,20 @@ nextflow_pipeline {
         }
     }
 
+    /*
+     * These last two originally asserted only `workflow.failed`, which cannot
+     * tell them apart -- nor tell either apart from the samplesheet itself being
+     * absent. That is not hypothetical: tests/data/ was matched by an unanchored
+     * `data/` in .gitignore, so in a fresh clone these samplesheets did not
+     * exist, and both tests passed while testing nothing.
+     *
+     * Both now assert on the message main.nf raises, which names the sample, the
+     * column and the path. Note that only `workflow.errorMessage` reaches
+     * stdout, via the onComplete handler in nextflow.config; Nextflow's own
+     * "No such file or directory" goes to stderr, which nf-test does not expose
+     * to assertions. That is the reason main.nf raises these errors itself.
+     */
+
     test("rejects a read file that does not exist") {
         when {
             params {
@@ -47,6 +61,12 @@ nextflow_pipeline {
         }
         then {
             assert workflow.failed
+            def msg = (workflow.errorReport ?: '') + workflow.stdout.join('\n')
+            // The missing FASTQ must be named, with its sample and column. If
+            // the samplesheet itself were the thing missing, none of this holds.
+            assert msg.contains("Sample 'WT_REP1'")
+            assert msg.contains('fastq_1 does not exist')
+            assert msg.contains('DOES_NOT_EXIST_1.fastq.gz')
         }
     }
 
@@ -59,6 +79,11 @@ nextflow_pipeline {
         }
         then {
             assert workflow.failed
+            def msg = (workflow.errorReport ?: '') + workflow.stdout.join('\n')
+            assert msg.contains('Samplesheet does not exist')
+            assert msg.contains('not_a_real_file.csv')
+            // And specifically not the per-sample error: nothing was parsed.
+            assert !msg.contains('does not exist: ') || !msg.contains('fastq_1')
         }
     }
 }

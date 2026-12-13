@@ -41,12 +41,33 @@ Full numbers — the replicate check, the outlier analysis and measured resource
 
 ## Quickstart
 
+The differential expression and reporting steps run in an image built from this repository, because
+no published BioContainer carries DESeq2, apeglm, clusterProfiler, rmarkdown and testthat together.
+Build it once — this takes several minutes, and only needs repeating when
+`containers/rnaseq-de/environment.yml` changes:
+
+```bash
+make image        # docker build -t rnaseq-de:0.1.0 containers/rnaseq-de
+```
+
+Then run the pipeline. Every other image is pulled automatically from quay.io:
+
 ```bash
 nextflow run . -profile test,docker
 ```
 
 Runs the whole pipeline on the bundled test data — no downloads, no external reference — and writes
 a self-contained HTML report to `results_test/report/de_report.html`. Takes a few minutes.
+
+Skipping `make image` lets the run get as far as `TXIMPORT` and then fail at `DESEQ2` with
+`Unable to find image 'rnaseq-de:0.1.0' locally`.
+
+To check the wiring without building or pulling anything, run the stub pass instead — it executes
+every process's stub block on the host in seconds:
+
+```bash
+make stub         # nextflow run . -profile test -stub-run
+```
 
 To reproduce the yeast result above, fetch the reads as described in
 [docs/dataset.md](docs/dataset.md), then:
